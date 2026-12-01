@@ -1,0 +1,128 @@
+Open Sky Site Watch
+Install and build
+==================
+
+These steps are for Debian and Raspberry Pi OS. Build on the machine
+that will run the scanner. A program compiled on a PC will not run on a
+Raspberry Pi.
+
+The NESDR Nano 3 plugs into USB. A Pi Zero needs a micro-USB OTG adapter
+in the USB socket, not the PWR socket. Power the Pi from a 5 V, 2 A supply.
+
+
+1. Unzip the source
+
+    unzip Open-Sky-Site-Watch-source.zip
+    cd Open-Sky-Site-Watch
+
+
+2. Install the compiler and the RTL-SDR library
+
+    sudo apt update
+    sudo apt install build-essential librtlsdr-dev pkg-config
+
+
+3. The TV tuner driver
+
+    The first time site-watch runs, it writes this file so Linux does not
+    grab the dongle as a TV tuner:
+
+        /etc/modprobe.d/rtl-sdr.conf
+
+    The line in that file is:
+
+        blacklist dvb_usb_rtl28xxu
+
+    It also unloads that driver if it is already loaded. When you are not
+    root, sudo asks for your password in the same terminal. Later starts
+    stay quiet once the file is in place and the driver is unloaded.
+
+    You can do that step yourself before the first run:
+
+        echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/rtl-sdr.conf
+        sudo modprobe -r dvb_usb_rtl28xxu
+
+    If the remove command says the module is not loaded, that is fine.
+
+
+4. Build
+
+    make
+    make test
+
+    "self-test ok" means the program built. It does not need the dongle.
+
+
+5. Run
+
+    ./site-watch site-watch.conf
+
+    Leave that terminal open. The scanner stops when you close it or press Ctrl+C.
+    To keep it running after a reboot, use step 8.
+
+
+6. Open the page
+
+    On this same computer:
+
+        http://127.0.0.1:8090/
+
+    From another phone or computer on the same network, use this computer's
+    address. Find it with:
+
+        hostname -I
+
+    Then open:
+
+        http://THAT-ADDRESS:8090/
+
+    The page has 8 frequency rows. Check a row, type the name and the
+    center frequency in MHz, and press Save frequencies.
+
+    A server on another machine reads:
+
+        http://THAT-ADDRESS:8090/status
+
+    127.0.0.1 works only on the machine that is running the scanner.
+    Trust tx only when ok is true and stale is false.
+
+
+7. Optional checks
+
+    Confirm the dongle is visible:
+
+        lsusb
+
+    Look for Realtek RTL2838.
+
+    The same JSON is written to:
+
+        /tmp/site-watch.json
+
+    That file stays on this computer. A remote server should use the
+    /status address above.
+
+
+8. Start on boot
+
+    Stop a scanner you started by hand. Press Ctrl+C in its window. Then:
+
+        sudo ./install-autostart.sh
+
+    This installs a systemd service named site-watch, starts it now, and
+    starts it again after every reboot. It runs as your user and uses the
+    site-watch.conf in this folder. Saving frequencies on the web page
+    still applies live.
+
+    Status and the log:
+
+        systemctl status site-watch
+        sudo journalctl -u site-watch -f
+
+    Stop it until you start it again:
+
+        sudo systemctl stop site-watch
+
+    Stop it across reboots:
+
+        sudo systemctl disable --now site-watch
